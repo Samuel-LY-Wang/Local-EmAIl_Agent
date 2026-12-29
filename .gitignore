@@ -221,3 +221,6 @@ __marimo__/
 
 # Sensitive files
 auth/*
+
+# Random MacOS files
+.DS_Store
