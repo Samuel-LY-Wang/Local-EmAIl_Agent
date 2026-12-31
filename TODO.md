@@ -1,5 +1,4 @@
 Before MVP:
-- test E2E and code exchange for correctness
 - test access
 - add email reading capability:
     - generic-call API via ABC

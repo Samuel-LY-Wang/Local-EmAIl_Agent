@@ -1,7 +1,7 @@
 from classes.email_provider import base_email_provider
 from classes.email import email
 from util.open_in_browser import open_in_browser
-from util.rsa import rsa_encrypt, rsa_decrypt
+from util.rsa import rsa_encrypt, rsa_decrypt, pub_nums, priv_nums
 from errors.AuthError import AuthError
 from typing import List
 import requests
@@ -56,8 +56,8 @@ def exchange_code(uid: str, code: str, redirect_uri: str, code_verifier: str, se
     """
     Exchanges the authorization code for an access token.
     """
-    server_n = int(requests.get(f"{server_endpoint}/get_privkey", params={"uid": uid}, timeout=10).json().get("n"))
-    verifier_enc, enc_key = rsa_encrypt(server_n, code_verifier)
+    server_n = int(requests.get(f"{server_endpoint}/get_pubkey", params={"uid": uid}, timeout=10).json().get("n"))
+    enc_key, verifier_enc = rsa_encrypt(server_n, code_verifier)
     response = requests.post(
         f"{server_endpoint}/google_token_exchange",
         json={"code": code, "uuid": uid, "redirect_uri": redirect_uri, "code_verifier": verifier_enc.hex(), "enc_key": enc_key.hex()},
@@ -65,7 +65,13 @@ def exchange_code(uid: str, code: str, redirect_uri: str, code_verifier: str, se
     )
     if response.status_code != 200:
         raise RuntimeError(f"Failed to exchange code: {response.text}")
-    return response.json()
+    resp = response.json()
+    enc_key = bytes.fromhex(resp["key"])
+    enc_token = bytes.fromhex(resp["token"])
+    token_json = rsa_decrypt(pub_nums, priv_nums, enc_key, enc_token)
+    with open("test.json", "w") as f:
+        f.write(token_json)
+    return json.loads(token_json)
 
 class Gmail(base_email_provider):
     """
@@ -103,10 +109,10 @@ class Gmail(base_email_provider):
             code = parse_oauth2_callback(listener.accept()[0].recv(1024).decode("utf-8"), state)
             token = exchange_code(self.uid, code, redirect_uri, code_verifier, self.handler_service_endpoint)
             self.access_token = token["access_token"]
-            self.id_token = token.get("id_token")
             with open("auth/gmail_token.json", "w") as f:
                 json.dump(token, f)
         except Exception as e:
+            print(e)
             raise AuthError("Error loading credentials: " + str(e)) from e
 
     def remove_acc(self):

@@ -12,7 +12,7 @@ class base_email_provider(ABC):
         self.name = name
         self.handler_service_endpoint = env.server_endpoint
         assert self.handler_service_endpoint, "SERVER_ENDPOINT environment variable is not set."
-        with open("config/uuid.txt", "r") as f:
+        with open("auth/uuid.txt", "r") as f:
             self.uid = f.read().strip()
     @abstractmethod
     def authenticate(self):
