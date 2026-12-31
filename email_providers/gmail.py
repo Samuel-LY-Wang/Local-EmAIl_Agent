@@ -69,8 +69,6 @@ def exchange_code(uid: str, code: str, redirect_uri: str, code_verifier: str, se
     enc_key = bytes.fromhex(resp["key"])
     enc_token = bytes.fromhex(resp["token"])
     token_json = rsa_decrypt(pub_nums, priv_nums, enc_key, enc_token)
-    with open("test.json", "w") as f:
-        f.write(token_json)
     return json.loads(token_json)
 
 class Gmail(base_email_provider):
@@ -109,7 +107,16 @@ class Gmail(base_email_provider):
             code = parse_oauth2_callback(listener.accept()[0].recv(1024).decode("utf-8"), state)
             token = exchange_code(self.uid, code, redirect_uri, code_verifier, self.handler_service_endpoint)
             self.access_token = token["access_token"]
-            with open("auth/gmail_token.json", "w") as f:
+            self.refresh_token = token.get("refresh_token")
+            resp = requests.get(
+                "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+                headers = {"Authorization": f"Bearer {self.access_token}"},
+                timeout=10
+            )
+            resp.raise_for_status()
+            self.email_address = resp.json()["emailAddress"]
+            token["email_address"] = self.email_address
+            with open(f"auth/gmail_{self.email_address.split('@')[0].split('+')[0]}.json", "w") as f:
                 json.dump(token, f)
         except Exception as e:
             print(e)
